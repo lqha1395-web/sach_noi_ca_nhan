@@ -46,7 +46,7 @@
       align-items: center;
       margin-bottom: 8px;
     }
-    input[type="text"], select, textarea {
+    input[type="text"], input[type="url"], select, textarea {
       width: 100%;
       padding: 9px 11px;
       border: 1px solid #cbd5e1;
@@ -55,7 +55,7 @@
       font-family: inherit;
       background: #fff;
     }
-    input[type="text"] { width: auto; flex: 1; min-width: 140px; }
+    input[type="text"], input[type="url"] { width: auto; flex: 1; min-width: 160px; }
     select { width: auto; min-width: 120px; }
     textarea {
       height: 130px;
@@ -72,6 +72,7 @@
       cursor: pointer;
     }
     button:hover { background: #f3f4f6; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
     button.primary {
       background: #2563eb;
       border-color: #2563eb;
@@ -157,7 +158,7 @@
       <div class="card">
         <h1>Thư Viện Sách Nói</h1>
         <div class="row">
-          <input type="text" id="newBookTitle" placeholder="Tên cuốn mới (VD: Chuyển Pháp Luân)..." />
+          <input type="text" id="newBookTitle" placeholder="Tên cuốn mới (VD: Giảng Pháp)..." />
           <button id="addBookBtn" class="primary">+ Thêm cuốn</button>
         </div>
         <div class="list" id="bookList"></div>
@@ -216,12 +217,21 @@
 
       <div class="card">
         <details open>
-          <summary>Thêm bài / chương mới hoặc tải file hàng loạt (.txt, .html)</summary>
+          <summary>Tải từ link HTML, dán văn bản hoặc chọn file (.txt, .html)</summary>
+
           <div class="row">
-            <input type="text" id="chapterTitleInput" placeholder="Tên bài/chương (nếu để trống sẽ tự đặt tên)..." />
+            <input type="url" id="urlInput" placeholder="Dán link HTML (VD: https://vn.falundafa.org/lectures/19960728L.html)..." />
+            <button id="fetchAndPlayBtn" class="primary">Tải link & Đọc</button>
+            <button id="fetchOnlyBtn">Chỉ lưu bài</button>
+          </div>
+
+          <div class="row">
+            <input type="text" id="chapterTitleInput" placeholder="Tên bài/chương (nếu để trống sẽ tự lấy tiêu đề hoặc đặt tên)..." />
             <input type="file" id="fileInput" accept=".txt,.html,.htm" multiple />
           </div>
-          <textarea id="chapterTextInput" placeholder="Dán nội dung bài hoặc cả một phần dài vào đây..."></textarea>
+
+          <textarea id="chapterTextInput" placeholder="Hoặc dán nội dung bài / cả một phần dài vào đây..."></textarea>
+
           <div class="row">
             <button id="addSingleChapterBtn" class="primary">Lưu thành 1 bài mới</button>
             <button id="splitAndAddChaptersBtn">Tự tách theo Bài/Chương/Mục & Lưu</button>
@@ -238,14 +248,15 @@
     const META_KEY = "personal_audio_library_meta_v1";
 
     let db = null;
-    let books = []; // { id, title, chapters: [{ id, title, text }], createdAt }
+    let books = [];
     let state = {
       currentBookId: null,
       currentChapterId: null,
       chunkIndex: 0,
       rate: "1",
       voiceName: "",
-      autoNextChapter: true
+      autoNextChapter: true,
+      lastUrl: ""
     };
 
     let chunks = [];
@@ -272,6 +283,9 @@
     const voiceSelect = document.getElementById("voiceSelect");
     const statusBar = document.getElementById("statusBar");
     const readerBox = document.getElementById("readerBox");
+    const urlInput = document.getElementById("urlInput");
+    const fetchAndPlayBtn = document.getElementById("fetchAndPlayBtn");
+    const fetchOnlyBtn = document.getElementById("fetchOnlyBtn");
     const chapterTitleInput = document.getElementById("chapterTitleInput");
     const fileInput = document.getElementById("fileInput");
     const chapterTextInput = document.getElementById("chapterTextInput");
@@ -367,10 +381,96 @@
         .filter(s => s.length > 0);
     }
 
-    function stripHtmlToText(html) {
-      const div = document.createElement("div");
-      div.innerHTML = html;
-      return (div.textContent || div.innerText || "").replace(/\n{3,}/g, "\n\n").trim();
+    function extractTitleAndTextFromHtml(html, fallbackUrl = "") {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(html, "text/html");
+      doc.querySelectorAll("script, style, noscript, nav, header, footer, iframe, svg").forEach(el => el.remove());
+
+      const h1 = doc.querySelector("h1, h2, title");
+      let title = h1 ? (h1.textContent || "").trim() : "";
+      if (!title && fallbackUrl) {
+        try {
+          const u = new URL(fallbackUrl);
+          title = u.pathname.split("/").pop() || fallbackUrl;
+        } catch {
+          title = fallbackUrl;
+        }
+      }
+
+      const container = doc.querySelector("article, main, .content, #content") || doc.body;
+      const blocks = Array.from(container ? container.querySelectorAll("p, h1, h2, h3, h4, li, div") : []);
+      let text = "";
+
+      if (blocks.length > 0) {
+        const lines = [];
+        const seen = new Set();
+        for (const el of blocks) {
+          if (el.querySelector("p, div, article, section")) continue;
+          const t = (el.textContent || "").replace(/\s+/g, " ").trim();
+          if (t.length >= 2 && !seen.has(t)) {
+            seen.add(t);
+            lines.push(t);
+          }
+        }
+        text = lines.join("\n\n");
+      }
+
+      if (!text.trim() && container) {
+        text = (container.textContent || "")
+          .replace(/[ \t]+/g, " ")
+          .replace(/\n{3,}/g, "\n\n")
+          .trim();
+      }
+
+      return { title: title.slice(0, 140), text: text.trim() };
+    }
+
+    async function fetchHtmlFromUrl(rawUrl) {
+      const targetUrl = rawUrl.trim();
+      if (!/^https?:\/\//i.test(targetUrl)) {
+        throw new Error("Link cần bắt đầu bằng http:// hoặc https://");
+      }
+
+      // Thử tải trực tiếp trước; nếu bị chặn CORS thì thử qua proxy đọc nội dung văn bản dự phòng
+      const attempts = [
+        { url: targetUrl, mode: "direct" },
+        { url: "https://r.jina.ai/" + targetUrl, mode: "reader" }
+      ];
+
+      let lastErr = null;
+      for (const att of attempts) {
+        try {
+          const resp = await fetch(att.url);
+          if (!resp.ok) {
+            throw new Error(`HTTP ${resp.status}`);
+          }
+          const rawBody = await resp.text();
+          if (att.mode === "reader") {
+            const clean = rawBody
+              .replace(/^Title:.*$/im, "")
+              .replace(/^URL Source:.*$/im, "")
+              .replace(/^Markdown Content:/im, "")
+              .replace(/\n{3,}/g, "\n\n")
+              .trim();
+            if (!clean) throw new Error("Không trích xuất được văn bản từ link");
+            let fallbackTitle = targetUrl;
+            try {
+              fallbackTitle = new URL(targetUrl).pathname.split("/").pop() || targetUrl;
+            } catch {}
+            return { title: fallbackTitle, text: clean };
+          } else {
+            const parsed = extractTitleAndTextFromHtml(rawBody, targetUrl);
+            if (!parsed.text) throw new Error("Trang trả về rỗng hoặc không có văn bản");
+            return parsed;
+          }
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+
+      throw new Error(
+        "Không tải tự động được link này từ trình duyệt (do máy chủ đích chặn truy cập trực tiếp hoặc mạng chặn). Bạn hãy mở link trên tab khác, lưu file .html hoặc copy văn bản dán vào ô bên dưới."
+      );
     }
 
     function autoSplitChapters(rawText) {
@@ -502,7 +602,7 @@
       const book = getCurrentBook();
       const chap = getCurrentChapter();
       if (!book || !chap || chunks.length === 0) {
-        statusBar.textContent = "Chưa có nội dung để đọc.";
+        statusBar.textContent = extra || "Chưa có nội dung để đọc.";
         return;
       }
       const pct = Math.round(((state.chunkIndex + 1) / chunks.length) * 100);
@@ -627,7 +727,7 @@
       }
     }
 
-    async function ensureBookExists(defaultTitle = "Cuốn Mới") {
+    async function ensureBookExists(defaultTitle = "Kinh Văn & Giảng Pháp") {
       let book = getCurrentBook();
       if (!book) {
         const title = (newBookTitle.value || "").trim() || defaultTitle;
@@ -641,7 +741,51 @@
       return book;
     }
 
+    async function handleFetchUrl(shouldAutoPlay) {
+      const rawUrl = urlInput.value.trim();
+      if (!rawUrl) return;
+
+      fetchAndPlayBtn.disabled = true;
+      fetchOnlyBtn.disabled = true;
+      statusBar.textContent = "Đang tải và trích xuất nội dung từ link...";
+
+      try {
+        const parsed = await fetchHtmlFromUrl(rawUrl);
+        const book = await ensureBookExists();
+        const customTitle = chapterTitleInput.value.trim();
+        const chapTitle = customTitle || parsed.title || `Bài ${book.chapters.length + 1}`;
+        const chap = { id: uid(), title: chapTitle, text: parsed.text };
+
+        book.chapters.push(chap);
+        state.currentChapterId = chap.id;
+        state.chunkIndex = 0;
+        state.lastUrl = rawUrl;
+
+        await putBookToDB(book);
+        saveMetaState();
+
+        chapterTitleInput.value = "";
+        renderBooks();
+        renderChapters();
+        renderChunks(true);
+
+        if (shouldAutoPlay) {
+          startSpeaking();
+        } else {
+          updateStatus("Đã lưu bài từ link — bấm Đọc để nghe");
+        }
+      } catch (err) {
+        updateStatus(err.message || "Lỗi khi tải link");
+      } finally {
+        fetchAndPlayBtn.disabled = false;
+        fetchOnlyBtn.disabled = false;
+      }
+    }
+
     // Events
+    fetchAndPlayBtn.onclick = () => handleFetchUrl(true);
+    fetchOnlyBtn.onclick = () => handleFetchUrl(false);
+
     addBookBtn.onclick = async () => {
       const title = newBookTitle.value.trim();
       if (!title) return;
@@ -723,10 +867,12 @@
       for (const file of files) {
         const content = await file.text();
         const isHtml = /\.html?$/i.test(file.name);
-        const cleanText = isHtml ? stripHtmlToText(content) : content.trim();
-        if (!cleanText) continue;
+        const parsed = isHtml
+          ? extractTitleAndTextFromHtml(content, file.name)
+          : { title: file.name.replace(/\.(txt|html?)$/i, ""), text: content.trim() };
+        if (!parsed.text) continue;
         const cleanName = file.name.replace(/\.(txt|html?)$/i, "");
-        const chap = { id: uid(), title: cleanName, text: cleanText };
+        const chap = { id: uid(), title: parsed.title || cleanName, text: parsed.text };
         book.chapters.push(chap);
         if (!state.currentChapterId) state.currentChapterId = chap.id;
       }
@@ -803,6 +949,7 @@
     // Init
     (async function init() {
       loadMetaState();
+      if (state.lastUrl) urlInput.value = state.lastUrl;
       rateSelect.value = ["0.8", "1", "1.2"].includes(state.rate) ? state.rate : "1";
       autoNextChapterChk.checked = !!state.autoNextChapter;
 
