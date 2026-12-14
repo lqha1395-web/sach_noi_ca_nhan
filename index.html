@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Thư Viện Sách Nói Cá Nhân</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      padding: 16px;
+      background: #f4f6f9;
+      color: #1f2937;
+      line-height: 1.55;
+    }
+    .app {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 290px 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 820px) {
+      .app { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    h1 {
+      font-size: 1.2rem;
+      margin: 0 0 10px;
+    }
+    h2 {
+      font-size: 1rem;
+      margin: 0 0 10px;
+    }
+    .row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    input[type="text"], select, textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 14px;
+      font-family: inherit;
+      background: #fff;
+    }
+    input[type="text"] { width: auto; flex: 1; min-width: 140px; }
+    select { width: auto; min-width: 120px; }
+    textarea {
+      height: 130px;
+      resize: vertical;
+      margin-bottom: 8px;
+    }
+    button {
+      padding: 8px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #fff;
+      color: #111827;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    button:hover { background: #f3f4f6; }
+    button.primary {
+      background: #2563eb;
+      border-color: #2563eb;
+      color: #fff;
+      font-weight: 600;
+    }
+    button.primary:hover { background: #1d4ed8; }
+    button.danger {
+      color: #b91c1c;
+      border-color: #fecaca;
+      background: #fff5f5;
+    }
+    button.danger:hover { background: #fee2e2; }
+    .list {
+      max-height: 240px;
+      overflow-y: auto;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+    }
+    .list-item {
+      padding: 8px 10px;
+      border-bottom: 1px solid #f1f5f9;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 14px;
+    }
+    .list-item:last-child { border-bottom: none; }
+    .list-item:hover { background: #f8fafc; }
+    .list-item.active {
+      background: #eff6ff;
+      font-weight: 600;
+      border-left: 3px solid #2563eb;
+    }
+    .meta {
+      font-size: 12px;
+      color: #64748b;
+    }
+    .status-bar {
+      background: #f1f5f9;
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      color: #334155;
+      margin: 10px 0;
+    }
+    .reader-box {
+      max-height: 400px;
+      overflow-y: auto;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 10px;
+      background: #fafafa;
+    }
+    .chunk {
+      padding: 6px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      margin-bottom: 4px;
+      font-size: 15px;
+    }
+    .chunk:hover { background: #eef2ff; }
+    .chunk.active {
+      background: #fef3c7;
+      font-weight: 600;
+      border-left: 4px solid #d97706;
+    }
+    details summary {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 14px;
+      color: #374151;
+      margin-bottom: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- CỘT TRÁI: THƯ VIỆN NHIỀU CUỐN & DANH SÁCH BÀI/CHƯƠNG -->
+    <div>
+      <div class="card">
+        <h1>Thư Viện Sách Nói</h1>
+        <div class="row">
+          <input type="text" id="newBookTitle" placeholder="Tên cuốn mới (VD: Chuyển Pháp Luân)..." />
+          <button id="addBookBtn" class="primary">+ Thêm cuốn</button>
+        </div>
+        <div class="list" id="bookList"></div>
+      </div>
+
+      <div class="card">
+        <h2>Mục / Chương trong cuốn</h2>
+        <div class="row">
+          <button id="prevChapterBtn">← Bài trước</button>
+          <button id="nextChapterBtn">Bài sau →</button>
+          <button id="deleteChapterBtn" class="danger">Xóa bài</button>
+        </div>
+        <div class="list" id="chapterList"></div>
+      </div>
+    </div>
+
+    <!-- CỘT PHẢI: TRÌNH PHÁT & NHẬP NỘI DUNG -->
+    <div>
+      <div class="card">
+        <div class="row" style="justify-content: space-between;">
+          <div>
+            <strong id="currentBookLabel">Chưa chọn cuốn nào</strong>
+            <div class="meta" id="currentChapterLabel">Hãy tạo cuốn mới hoặc nạp nội dung bên dưới</div>
+          </div>
+          <label class="meta" style="display:flex;align-items:center;gap:5px;cursor:pointer;">
+            <input type="checkbox" id="autoNextChapterChk" checked />
+            Tự chuyển sang bài tiếp theo
+          </label>
+        </div>
+
+        <div class="row" style="margin-top: 10px;">
+          <button id="playPauseBtn" class="primary">Đọc</button>
+          <button id="rewindBtn">↺ 15s trước</button>
+          <button id="forwardBtn">15s sau ↻</button>
+          <button id="restartBtn">Về đầu bài</button>
+        </div>
+
+        <div class="row">
+          <label for="rateSelect" class="meta">Tốc độ:</label>
+          <select id="rateSelect">
+            <option value="0.8">0.8x</option>
+            <option value="1" selected>1.0x</option>
+            <option value="1.2">1.2x</option>
+          </select>
+
+          <label for="voiceSelect" class="meta">Giọng đọc:</label>
+          <select id="voiceSelect" style="max-width: 260px;"></select>
+        </div>
+
+        <div class="status-bar" id="statusBar">Sẵn sàng.</div>
+
+        <div class="reader-box" id="readerBox">
+          <div class="meta">Nội dung bài đang chọn sẽ hiển thị tại đây. Bấm vào câu bất kỳ để nghe từ câu đó.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <details open>
+          <summary>Thêm bài / chương mới hoặc tải file hàng loạt (.txt, .html)</summary>
+          <div class="row">
+            <input type="text" id="chapterTitleInput" placeholder="Tên bài/chương (nếu để trống sẽ tự đặt tên)..." />
+            <input type="file" id="fileInput" accept=".txt,.html,.htm" multiple />
+          </div>
+          <textarea id="chapterTextInput" placeholder="Dán nội dung bài hoặc cả một phần dài vào đây..."></textarea>
+          <div class="row">
+            <button id="addSingleChapterBtn" class="primary">Lưu thành 1 bài mới</button>
+            <button id="splitAndAddChaptersBtn">Tự tách theo Bài/Chương/Mục & Lưu</button>
+            <button id="updateCurrentChapterBtn">Cập nhật nội dung bài hiện tại</button>
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DB_NAME = "PersonalAudioLibraryDB";
+    const DB_VERSION = 1;
+    const META_KEY = "personal_audio_library_meta_v1";
+
+    let db = null;
+    let books = []; // { id, title, chapters: [{ id, title, text }], createdAt }
+    let state = {
+      currentBookId: null,
+      currentChapterId: null,
+      chunkIndex: 0,
+      rate: "1",
+      voiceName: "",
+      autoNextChapter: true
+    };
+
+    let chunks = [];
+    let isPlaying = false;
+    let isPaused = false;
+    let voices = [];
+
+    // DOM elements
+    const newBookTitle = document.getElementById("newBookTitle");
+    const addBookBtn = document.getElementById("addBookBtn");
+    const bookList = document.getElementById("bookList");
+    const chapterList = document.getElementById("chapterList");
+    const prevChapterBtn = document.getElementById("prevChapterBtn");
+    const nextChapterBtn = document.getElementById("nextChapterBtn");
+    const deleteChapterBtn = document.getElementById("deleteChapterBtn");
+    const currentBookLabel = document.getElementById("currentBookLabel");
+    const currentChapterLabel = document.getElementById("currentChapterLabel");
+    const autoNextChapterChk = document.getElementById("autoNextChapterChk");
+    const playPauseBtn = document.getElementById("playPauseBtn");
+    const rewindBtn = document.getElementById("rewindBtn");
+    const forwardBtn = document.getElementById("forwardBtn");
+    const restartBtn = document.getElementById("restartBtn");
+    const rateSelect = document.getElementById("rateSelect");
+    const voiceSelect = document.getElementById("voiceSelect");
+    const statusBar = document.getElementById("statusBar");
+    const readerBox = document.getElementById("readerBox");
+    const chapterTitleInput = document.getElementById("chapterTitleInput");
+    const fileInput = document.getElementById("fileInput");
+    const chapterTextInput = document.getElementById("chapterTextInput");
+    const addSingleChapterBtn = document.getElementById("addSingleChapterBtn");
+    const splitAndAddChaptersBtn = document.getElementById("splitAndAddChaptersBtn");
+    const updateCurrentChapterBtn = document.getElementById("updateCurrentChapterBtn");
+
+    function uid() {
+      return "id_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
+    }
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const d = e.target.result;
+          if (!d.objectStoreNames.contains("books")) {
+            d.createObjectStore("books", { keyPath: "id" });
+          }
+        };
+        req.onsuccess = (e) => resolve(e.target.result);
+        req.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function getAllBooksFromDB() {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction("books", "readonly");
+        const store = tx.objectStore("books");
+        const req = store.getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function putBookToDB(book) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction("books", "readwrite");
+        const store = tx.objectStore("books");
+        const req = store.put(book);
+        req.onsuccess = () => resolve();
+        req.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function saveMetaState() {
+      try {
+        localStorage.setItem(META_KEY, JSON.stringify(state));
+      } catch {}
+    }
+
+    function loadMetaState() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(META_KEY));
+        if (raw) state = { ...state, ...raw };
+      } catch {}
+    }
+
+    function getCurrentBook() {
+      return books.find(b => b.id === state.currentBookId) || null;
+    }
+
+    function getCurrentChapter() {
+      const book = getCurrentBook();
+      if (!book) return null;
+      return book.chapters.find(c => c.id === state.currentChapterId) || null;
+    }
+
+    function loadVoices() {
+      voices = speechSynthesis.getVoices();
+      voiceSelect.innerHTML = "";
+      const viVoices = voices.filter(v => v.lang.toLowerCase().includes("vi"));
+      const list = viVoices.length > 0 ? viVoices : voices;
+      list.forEach(v => {
+        const opt = document.createElement("option");
+        opt.value = v.name;
+        opt.textContent = `${v.name} (${v.lang})`;
+        voiceSelect.appendChild(opt);
+      });
+      if (state.voiceName) {
+        voiceSelect.value = state.voiceName;
+      }
+    }
+
+    speechSynthesis.onvoiceschanged = loadVoices;
+    loadVoices();
+
+    function splitTextIntoChunks(text) {
+      return (text || "")
+        .replace(/\r\n/g, "\n")
+        .split(/(?<=[.!?…。！？\n])\s+/)
+        .map(s => s.trim())
+        .filter(s => s.length > 0);
+    }
+
+    function stripHtmlToText(html) {
+      const div = document.createElement("div");
+      div.innerHTML = html;
+      return (div.textContent || div.innerText || "").replace(/\n{3,}/g, "\n\n").trim();
+    }
+
+    function autoSplitChapters(rawText) {
+      const lines = rawText.replace(/\r\n/g, "\n").split("\n");
+      const headingRegex = /^(chương|bài|phần|giảng|tiết|mục)\s*(\d+|[ivxlcdm]+)\b.*/i;
+      const result = [];
+      let currentTitle = "";
+      let currentLines = [];
+
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (headingRegex.test(trimmed) && trimmed.length < 120) {
+          if (currentLines.join("\n").trim()) {
+            result.push({
+              title: currentTitle || `Mục ${result.length + 1}`,
+              text: currentLines.join("\n").trim()
+            });
+          }
+          currentTitle = trimmed;
+          currentLines = [];
+        } else {
+          currentLines.push(line);
+        }
+      }
+
+      if (currentLines.join("\n").trim()) {
+        result.push({
+          title: currentTitle || `Mục ${result.length + 1}`,
+          text: currentLines.join("\n").trim()
+        });
+      }
+
+      return result.length > 0 ? result : [{ title: "Bài 1", text: rawText.trim() }];
+    }
+
+    function stopSpeech(keepPausedLabel = false) {
+      speechSynthesis.cancel();
+      isPlaying = false;
+      isPaused = false;
+      playPauseBtn.textContent = keepPausedLabel ? "Đọc tiếp" : "Đọc";
+    }
+
+    function renderBooks() {
+      bookList.innerHTML = "";
+      if (books.length === 0) {
+        bookList.innerHTML = `<div class="list-item"><span class="meta">Chưa có cuốn nào. Nhập tên và bấm "+ Thêm cuốn".</span></div>`;
+        return;
+      }
+      books.forEach(book => {
+        const div = document.createElement("div");
+        div.className = "list-item" + (book.id === state.currentBookId ? " active" : "");
+        const spanTitle = document.createElement("span");
+        spanTitle.textContent = book.title;
+        const spanCount = document.createElement("span");
+        spanCount.className = "meta";
+        spanCount.textContent = `${book.chapters.length} mục`;
+        div.appendChild(spanTitle);
+        div.appendChild(spanCount);
+        div.onclick = () => selectBook(book.id);
+        bookList.appendChild(div);
+      });
+    }
+
+    function renderChapters() {
+      chapterList.innerHTML = "";
+      const book = getCurrentBook();
+      if (!book) {
+        currentBookLabel.textContent = "Chưa chọn cuốn nào";
+        currentChapterLabel.textContent = "Hãy tạo cuốn mới ở cột bên trái";
+        chapterList.innerHTML = `<div class="list-item"><span class="meta">Trống</span></div>`;
+        return;
+      }
+      currentBookLabel.textContent = book.title;
+
+      if (book.chapters.length === 0) {
+        currentChapterLabel.textContent = "Cuốn này chưa có bài/mục nào";
+        chapterList.innerHTML = `<div class="list-item"><span class="meta">Chưa có bài. Hãy thêm nội dung bên dưới.</span></div>`;
+        return;
+      }
+
+      const chap = getCurrentChapter() || book.chapters[0];
+      state.currentChapterId = chap.id;
+      currentChapterLabel.textContent = `Đang mở: ${chap.title}`;
+
+      book.chapters.forEach((c, idx) => {
+        const div = document.createElement("div");
+        div.className = "list-item" + (c.id === state.currentChapterId ? " active" : "");
+        div.textContent = `${idx + 1}. ${c.title}`;
+        div.onclick = () => selectChapter(c.id, true);
+        chapterList.appendChild(div);
+      });
+    }
+
+    function renderChunks(autoScroll = true) {
+      const chap = getCurrentChapter();
+      readerBox.innerHTML = "";
+
+      if (!chap || !chap.text) {
+        chunks = [];
+        readerBox.innerHTML = `<div class="meta">Chưa có nội dung cho mục này.</div>`;
+        updateStatus();
+        return;
+      }
+
+      chunks = splitTextIntoChunks(chap.text);
+      if (state.chunkIndex >= chunks.length) state.chunkIndex = 0;
+
+      chunks.forEach((sentence, idx) => {
+        const div = document.createElement("div");
+        div.className = "chunk" + (idx === state.chunkIndex ? " active" : "");
+        div.textContent = sentence;
+        div.onclick = () => {
+          state.chunkIndex = idx;
+          saveMetaState();
+          renderChunks(false);
+          startSpeaking();
+        };
+        readerBox.appendChild(div);
+      });
+
+      if (autoScroll) {
+        const activeEl = readerBox.querySelector(".chunk.active");
+        if (activeEl) activeEl.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      updateStatus();
+    }
+
+    function updateStatus(extra = "") {
+      const book = getCurrentBook();
+      const chap = getCurrentChapter();
+      if (!book || !chap || chunks.length === 0) {
+        statusBar.textContent = "Chưa có nội dung để đọc.";
+        return;
+      }
+      const pct = Math.round(((state.chunkIndex + 1) / chunks.length) * 100);
+      statusBar.textContent = `${book.title} | ${chap.title} — Đoạn ${state.chunkIndex + 1}/${chunks.length} (${pct}%) — Tốc độ ${rateSelect.value}x ${extra ? "• " + extra : ""}`;
+    }
+
+    async function selectBook(bookId) {
+      stopSpeech(false);
+      state.currentBookId = bookId;
+      const book = getCurrentBook();
+      if (book && book.chapters.length > 0) {
+        const exists = book.chapters.some(c => c.id === state.currentChapterId);
+        if (!exists) {
+          state.currentChapterId = book.chapters[0].id;
+          state.chunkIndex = 0;
+        }
+      } else {
+        state.currentChapterId = null;
+        state.chunkIndex = 0;
+      }
+      saveMetaState();
+      renderBooks();
+      renderChapters();
+      renderChunks(true);
+      playPauseBtn.textContent = state.chunkIndex > 0 ? "Đọc tiếp" : "Đọc";
+    }
+
+    function selectChapter(chapterId, resetIndex = true) {
+      stopSpeech(false);
+      state.currentChapterId = chapterId;
+      if (resetIndex) state.chunkIndex = 0;
+      saveMetaState();
+      renderChapters();
+      renderChunks(true);
+      playPauseBtn.textContent = "Đọc";
+    }
+
+    function goToAdjacentChapter(delta, autoPlay = false) {
+      const book = getCurrentBook();
+      if (!book || book.chapters.length === 0) return;
+      const idx = book.chapters.findIndex(c => c.id === state.currentChapterId);
+      const nextIdx = idx + delta;
+      if (nextIdx >= 0 && nextIdx < book.chapters.length) {
+        state.currentChapterId = book.chapters[nextIdx].id;
+        state.chunkIndex = 0;
+        saveMetaState();
+        renderChapters();
+        renderChunks(true);
+        if (autoPlay) {
+          startSpeaking();
+        } else {
+          stopSpeech(false);
+        }
+      } else if (autoPlay) {
+        stopSpeech(false);
+        updateStatus("Đã đọc hết cuốn");
+      }
+    }
+
+    function startSpeaking() {
+      speechSynthesis.cancel();
+      if (chunks.length === 0) return;
+      if (state.chunkIndex >= chunks.length) state.chunkIndex = 0;
+
+      isPlaying = true;
+      isPaused = false;
+      playPauseBtn.textContent = "Tạm dừng";
+      renderChunks(true);
+      saveMetaState();
+
+      const utter = new SpeechSynthesisUtterance(chunks[state.chunkIndex]);
+      utter.lang = "vi-VN";
+      utter.rate = parseFloat(rateSelect.value);
+      const chosen = voices.find(v => v.name === voiceSelect.value);
+      if (chosen) utter.voice = chosen;
+
+      utter.onend = () => {
+        if (!isPlaying || isPaused) return;
+        if (state.chunkIndex < chunks.length - 1) {
+          state.chunkIndex++;
+          saveMetaState();
+          startSpeaking();
+        } else {
+          if (state.autoNextChapter) {
+            goToAdjacentChapter(1, true);
+          } else {
+            stopSpeech(false);
+            state.chunkIndex = 0;
+            saveMetaState();
+            updateStatus("Đã đọc hết bài");
+          }
+        }
+      };
+
+      utter.onerror = () => {
+        stopSpeech(true);
+        updateStatus("Trình duyệt tạm dừng đọc — bấm Đọc tiếp");
+      };
+
+      speechSynthesis.speak(utter);
+    }
+
+    function jumpSeconds(seconds) {
+      if (chunks.length === 0) return;
+      const rate = parseFloat(rateSelect.value);
+      const targetWords = Math.round(2.5 * Math.abs(seconds) * rate);
+      const step = seconds > 0 ? 1 : -1;
+      let idx = state.chunkIndex;
+      let words = 0;
+
+      while (idx + step >= 0 && idx + step < chunks.length) {
+        idx += step;
+        words += chunks[idx].split(/\s+/).length;
+        if (words >= targetWords) break;
+      }
+
+      state.chunkIndex = idx;
+      saveMetaState();
+      renderChunks(true);
+      if (isPlaying && !isPaused) {
+        startSpeaking();
+      }
+    }
+
+    async function ensureBookExists(defaultTitle = "Cuốn Mới") {
+      let book = getCurrentBook();
+      if (!book) {
+        const title = (newBookTitle.value || "").trim() || defaultTitle;
+        book = { id: uid(), title, chapters: [], createdAt: Date.now() };
+        books.unshift(book);
+        state.currentBookId = book.id;
+        await putBookToDB(book);
+        newBookTitle.value = "";
+        renderBooks();
+      }
+      return book;
+    }
+
+    // Events
+    addBookBtn.onclick = async () => {
+      const title = newBookTitle.value.trim();
+      if (!title) return;
+      const book = { id: uid(), title, chapters: [], createdAt: Date.now() };
+      books.unshift(book);
+      state.currentBookId = book.id;
+      state.currentChapterId = null;
+      state.chunkIndex = 0;
+      await putBookToDB(book);
+      saveMetaState();
+      newBookTitle.value = "";
+      renderBooks();
+      renderChapters();
+      renderChunks(true);
+    };
+
+    addSingleChapterBtn.onclick = async () => {
+      const text = chapterTextInput.value.trim();
+      if (!text) return;
+      const book = await ensureBookExists();
+      const title = chapterTitleInput.value.trim() || `Bài ${book.chapters.length + 1}`;
+      const chap = { id: uid(), title, text };
+      book.chapters.push(chap);
+      state.currentChapterId = chap.id;
+      state.chunkIndex = 0;
+      await putBookToDB(book);
+      saveMetaState();
+      chapterTitleInput.value = "";
+      chapterTextInput.value = "";
+      renderBooks();
+      renderChapters();
+      renderChunks(true);
+    };
+
+    splitAndAddChaptersBtn.onclick = async () => {
+      const raw = chapterTextInput.value.trim();
+      if (!raw) return;
+      const book = await ensureBookExists();
+      const parts = autoSplitChapters(raw);
+      parts.forEach(p => {
+        book.chapters.push({ id: uid(), title: p.title, text: p.text });
+      });
+      if (!state.currentChapterId && book.chapters.length > 0) {
+        state.currentChapterId = book.chapters[0].id;
+        state.chunkIndex = 0;
+      }
+      await putBookToDB(book);
+      saveMetaState();
+      chapterTextInput.value = "";
+      renderBooks();
+      renderChapters();
+      renderChunks(true);
+      updateStatus(`Đã tách và thêm ${parts.length} mục`);
+    };
+
+    updateCurrentChapterBtn.onclick = async () => {
+      const book = getCurrentBook();
+      const chap = getCurrentChapter();
+      const newText = chapterTextInput.value.trim();
+      if (!book || !chap || !newText) return;
+      chap.text = newText;
+      if (chapterTitleInput.value.trim()) {
+        chap.title = chapterTitleInput.value.trim();
+      }
+      state.chunkIndex = 0;
+      await putBookToDB(book);
+      saveMetaState();
+      chapterTitleInput.value = "";
+      chapterTextInput.value = "";
+      renderChapters();
+      renderChunks(true);
+    };
+
+    fileInput.onchange = async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (files.length === 0) return;
+      const book = await ensureBookExists();
+
+      for (const file of files) {
+        const content = await file.text();
+        const isHtml = /\.html?$/i.test(file.name);
+        const cleanText = isHtml ? stripHtmlToText(content) : content.trim();
+        if (!cleanText) continue;
+        const cleanName = file.name.replace(/\.(txt|html?)$/i, "");
+        const chap = { id: uid(), title: cleanName, text: cleanText };
+        book.chapters.push(chap);
+        if (!state.currentChapterId) state.currentChapterId = chap.id;
+      }
+
+      await putBookToDB(book);
+      saveMetaState();
+      fileInput.value = "";
+      renderBooks();
+      renderChapters();
+      renderChunks(true);
+    };
+
+    deleteChapterBtn.onclick = async () => {
+      const book = getCurrentBook();
+      const chap = getCurrentChapter();
+      if (!book || !chap) return;
+      stopSpeech(false);
+      book.chapters = book.chapters.filter(c => c.id !== chap.id);
+      state.currentChapterId = book.chapters.length > 0 ? book.chapters[0].id : null;
+      state.chunkIndex = 0;
+      await putBookToDB(book);
+      saveMetaState();
+      renderBooks();
+      renderChapters();
+      renderChunks(true);
+    };
+
+    prevChapterBtn.onclick = () => goToAdjacentChapter(-1, isPlaying);
+    nextChapterBtn.onclick = () => goToAdjacentChapter(1, isPlaying);
+
+    playPauseBtn.onclick = () => {
+      if (chunks.length === 0) return;
+      if (!isPlaying) {
+        startSpeaking();
+      } else if (!isPaused) {
+        speechSynthesis.pause();
+        isPaused = true;
+        playPauseBtn.textContent = "Đọc tiếp";
+      } else {
+        speechSynthesis.resume();
+        isPaused = false;
+        playPauseBtn.textContent = "Tạm dừng";
+      }
+    };
+
+    rewindBtn.onclick = () => jumpSeconds(-15);
+    forwardBtn.onclick = () => jumpSeconds(15);
+
+    restartBtn.onclick = () => {
+      stopSpeech(false);
+      state.chunkIndex = 0;
+      saveMetaState();
+      renderChunks(true);
+    };
+
+    rateSelect.onchange = () => {
+      state.rate = rateSelect.value;
+      saveMetaState();
+      if (isPlaying && !isPaused) startSpeaking();
+      else updateStatus();
+    };
+
+    voiceSelect.onchange = () => {
+      state.voiceName = voiceSelect.value;
+      saveMetaState();
+      if (isPlaying && !isPaused) startSpeaking();
+    };
+
+    autoNextChapterChk.onchange = () => {
+      state.autoNextChapter = autoNextChapterChk.checked;
+      saveMetaState();
+    };
+
+    // Init
+    (async function init() {
+      loadMetaState();
+      rateSelect.value = ["0.8", "1", "1.2"].includes(state.rate) ? state.rate : "1";
+      autoNextChapterChk.checked = !!state.autoNextChapter;
+
+      db = await openDB();
+      books = await getAllBooksFromDB();
+      books.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+      if (!state.currentBookId && books.length > 0) {
+        state.currentBookId = books[0].id;
+      }
+
+      renderBooks();
+      renderChapters();
+      renderChunks(true);
+
+      if (chunks.length > 0 && state.chunkIndex > 0) {
+        playPauseBtn.textContent = "Đọc tiếp";
+        updateStatus("Đã khôi phục vị trí nghe dở");
+      }
+    })();
+  </script>
+</body>
+</html>
