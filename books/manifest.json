@@ -1,0 +1,33 @@
+{
+  "books": [
+    {
+      "id": "giang-phap-1996",
+      "title": "Giảng Pháp 1996",
+      "createdAt": 1700000000000,
+      "chapters": [
+        {
+          "id": "19960728L",
+          "title": "Giảng Pháp tại Pháp hội 1996",
+          "file": "19960728L.txt"
+        }
+      ]
+    },
+    {
+      "id": "chuyen-phap-luan",
+      "title": "Chuyển Pháp Luân",
+      "createdAt": 1700000001000,
+      "chapters": [
+        {
+          "id": "cpl-01",
+          "title": "Bài giảng thứ nhất",
+          "file": "cpl-01.txt"
+        },
+        {
+          "id": "cpl-02",
+          "title": "Bài giảng thứ hai",
+          "file": "cpl-02.txt"
+        }
+      ]
+    }
+  ]
+}
